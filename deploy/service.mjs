@@ -61,19 +61,54 @@ const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } })
 export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
   const jobs = new Map()
+  const pending = new Set()
+  const maxPending = 8
   let peer,
     seen = 0,
     current,
     ready = false
   const online = () => !!peer && now() - seen < 35000
-  const state = () => ({ connected: online(), signedIn: online() && ready, busy: !!current })
+  const state = () => ({ connected: online(), signedIn: online() && ready, busy: !!current || pending.size > 0, queued: pending.size })
   function settle(error, text) {
     const work = current
     if (!work) return
     current = null
     clearTimeout(work.timer)
+    queueMicrotask(drain)
     if (error) work.reject(error)
     else work.resolve({ text, transport: "gemini-web" })
+  }
+  // API clients often submit a title and a chat simultaneously. Keep a
+  // single worker and never replay an already dispatched request.
+  function drain() {
+    if (current) return
+    for (const entry of pending) {
+      pending.delete(entry)
+      entry.signal?.removeEventListener("abort", entry.abort)
+      if (entry.signal?.aborted) {
+        entry.abort()
+        continue
+      }
+      try {
+        entry.resolve(runPrompt(entry.prompt, entry))
+        break
+      } catch (err) {
+        entry.reject(err)
+      }
+    }
+  }
+  function runApiPrompt(prompt, { model, signal }) {
+    return new Promise((resolve, reject) => {
+      const entry = { prompt, model, signal, resolve, reject }
+      entry.abort = () => {
+        pending.delete(entry)
+        reject(failure("Request cancelled before dispatch", 499))
+      }
+      if (signal?.aborted) return entry.abort()
+      signal?.addEventListener("abort", entry.abort, { once: true })
+      pending.add(entry)
+      drain()
+    })
   }
   function runPrompt(prompt, { model = "gemini-web-auto" } = {}) {
     validatePrompt(prompt, model)
@@ -86,8 +121,10 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
         resolve,
         reject,
         timer: setTimeout(() => {
+          const expired = peer
+          peer = null
           settle(failure("Outcome unknown", 504))
-          peer?.close()
+          expired?.close()
         }, 630000),
       }
       try {
@@ -261,9 +298,10 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
       }
       if (!parsed.turns.length)
         return buildProtocolErrorResponse(parsed.protocol, Object.assign(failure("Provide non-empty text input.", 400), { code: "invalid_request_error" }))
-      if (!online() || current) return reply({ error: "Worker unavailable or busy" }, 503)
+      if (!online()) return reply({ error: "Worker offline" }, 503)
+      if (pending.size >= maxPending) return reply({ error: "Worker queue full" }, 429)
       server.timeout(req, 0)
-      return executeProtocolRequest(parsed, { runPrompt, validatePrompt }, { mode: "dom", signal: req.signal })
+      return executeProtocolRequest(parsed, { runPrompt: runApiPrompt, validatePrompt }, { mode: "dom", signal: req.signal })
     },
   }
 }

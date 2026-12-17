@@ -120,3 +120,35 @@ test("OpenCode long context survives assembly and invalid input fails before str
   expect((await (await post([user("  ")])).json()).error.code).toBe("invalid_request_error")
   expect(sent).toHaveLength(2)
 })
+
+test("parallel title and chat requests queue in order and skip cancelled work", async () => {
+  const { g, cfg, call } = client()
+  const sent = []
+  const peer = { send: (s) => sent.push(JSON.parse(s)) }
+  g.socket.open(peer)
+  const post = async (content, signal) => g.handle(new Request("http://localhost/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: "Bearer " + cfg.api },
+    body: JSON.stringify({ model: "gemini-web-auto", messages: [{ role: "user", content }], stream: true }),
+    signal,
+  }), { timeout() {} })
+  const finish = (i) => g.socket.message(peer, JSON.stringify({ id: sent[i].id, text: "reply-" + i }))
+  const title = await post("title")
+  const controller = new AbortController()
+  const cancelled = await post("cancel", controller.signal)
+  const first = await post("chat")
+  const second = await post("follow-up")
+  controller.abort()
+  expect(await cancelled.text()).toContain("cancelled")
+  expect(sent.map(x => x.prompt)).toEqual(["title"])
+  expect((await (await call("/status", cfg.api)).json()).queued).toBe(2)
+  finish(0)
+  expect(await title.text()).toContain("reply-0")
+  expect(sent[1].prompt).toBe("chat")
+  finish(1)
+  expect(await first.text()).toContain("reply-1")
+  expect(sent[2].prompt).toBe("follow-up")
+  finish(2)
+  expect(await second.text()).toContain("reply-2")
+  expect((await (await call("/status", cfg.api)).json()).busy).toBe(false)
+})

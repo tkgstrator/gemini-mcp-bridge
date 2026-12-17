@@ -75,7 +75,7 @@ Look for `connected` and `signedIn` both set to `True`. The check reads status, 
 
 ## Limits and troubleshooting
 
-- The worker handles one request at a time. Use text only and keep the assembled prompt (instructions, tools and history included) within 128,000 UTF-16 code units. The API returns HTTP 413 on overflow without truncating the prompt. Request bodies are limited to 1 MiB. Streaming clients receive the answer after generation finishes.
+- The worker handles one request at a time. Up to eight API requests can wait in order. Disconnecting removes a waiting request but cannot undo a submitted one. Use text only and keep the assembled prompt (instructions, tools and history included) within 128,000 UTF-16 code units. The API returns HTTP 413 on overflow without truncating the prompt. Request bodies are limited to 1 MiB. Streaming clients receive the answer after generation finishes.
 - Jobs live in memory for 30 minutes and disappear on restart. If a connection drops, check the same ID and Gemini history before resubmitting.
 - If `connected` is false, check Docker and the macOS user session. If `signedIn` is false, open Gemini in the dedicated profile and confirm the editor is visible. The flag reflects page readiness.
 - This is unofficial browser automation. Google receives the prompts and any included code. Review your account terms and data policies. Keep credentials out of prompts and keep the browser debugging port private.
