@@ -877,7 +877,11 @@ test("Simple onboarding defaults to Direct DOM, hides MCP in advanced, caps UI t
   const svc = await startServer({ port: 0, mcpPort: 0, dataDir: dir, driver })
   try {
     assert.equal(svc.store.get().bridgeMode, "dom")
-    const plugin = await pluginEntry.GeminiWebBridgePlugin({ magpie: { option: () => undefined } })
+    // This test already owns svc. Do not also bind the default proxy and MCP ports.
+    const plugin = await pluginEntry.GeminiWebBridgePlugin(
+      { magpie: { option: () => undefined } },
+      { local_proxy: false },
+    )
     const bridgeOpt = plugin.auth.options.find((o) => o.key === "bridge_mode")
     assert.equal(bridgeOpt?.default, "dom")
 
