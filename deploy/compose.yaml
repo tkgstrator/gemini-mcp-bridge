@@ -1,0 +1,32 @@
+name: gemini-bun
+services:
+  bridge:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: gemini-bun:m1
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:14328:14328"]
+    networks:
+      tunnel:
+        aliases: [gemini-bun-gateway]
+    secrets: [api, worker, mcp]
+    healthcheck:
+      test: ["CMD", "bun", "-e", "if(!(await fetch('http://127.0.0.1:14328/health')).ok) process.exit(1)"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+secrets:
+  api:
+    file: ${HOME}/.config/twinport-bun/api
+  worker:
+    file: ${HOME}/.config/twinport-bun/worker
+  mcp:
+    file: ${TWINPORT_MCP_KEY_FILE:-${HOME}/.t3/projects/gemini-mcp/.local/mcp-access-token}
+networks:
+  tunnel:
+    external: true
+    name: twinport_tunnel

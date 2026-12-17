@@ -1,0 +1,5 @@
+*
+!lib/
+!deploy/
+deploy/*
+!deploy/service.mjs
