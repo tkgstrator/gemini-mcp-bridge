@@ -60,9 +60,9 @@ Look for `connected` and `signedIn` both set to `True`. The check reads status, 
 
 ## Choose a client
 
-**OpenCode and T3 Code.** Merge the `twinport-web` provider from [opencode.example.json](deploy/opencode.example.json) into your OpenCode 2 configuration. Supply `TWINPORT_WEB_API_KEY` from the private `api` file to the OpenCode process. In T3 Code, select the OpenCode provider on the same Mac, refresh providers and try **Gemini Web Auto** first.
+**OpenCode and T3 Code.** Merge the `gemini-bridge` provider from [opencode.example.json](deploy/opencode.example.json) into your existing OpenCode 2 configuration. The `{file:~/.config/twinport-bun/api}` reference loads the local key at runtime. Run `opencode models --standalone` to verify the model IDs. In T3 Code, refresh the OpenCode provider on the same Mac and select **OpenCode → Gemini Web Auto**.
 
-**MCP.** Connect to `http://127.0.0.1:14328/mcp` with the existing Twinport bearer credential. A reverse proxy can route `/agy` to this endpoint. Keep the remaining routes private.
+**MCP (Gemini Bridge).** Connect to `http://127.0.0.1:14328/mcp` with the existing Twinport bearer credential. A reverse proxy can route `/agy` to this endpoint. Keep the remaining routes private.
 
 | Tool | Use |
 | --- | --- |

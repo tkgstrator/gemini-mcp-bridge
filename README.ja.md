@@ -60,9 +60,9 @@ python3 deploy/check.py
 
 ## クライアントから接続する
 
-**OpenCode・T3 Code** を使う場合は、[opencode.example.json](deploy/opencode.example.json)の `twinport-web` をOpenCode 2のプロバイダー設定に追加します。OpenCodeの実行環境に、非公開の `api` ファイルの値を `TWINPORT_WEB_API_KEY` として渡してください。T3 Codeでは同じMac上のOpenCodeを選び、プロバイダーを更新して、まず **Gemini Web Auto** で試します。
+**OpenCode・T3 Code** を使う場合は、[opencode.example.json](deploy/opencode.example.json)の `gemini-bridge` をOpenCode 2の既存のプロバイダー設定に追加します。`{file:~/.config/twinport-bun/api}` で実行時に鍵を読み込みます。`opencode models --standalone` でモデルIDを確認できます。T3 Codeでは同じMac上のOpenCodeのプロバイダーを更新し、**OpenCode → Gemini Web Auto** を選択します。
 
-**MCP** の接続先は `http://127.0.0.1:14328/mcp` です。既存のTwinportのBearer認証を使います。リバースプロキシを使う場合は `/agy` をこの接続先に転送し、他の経路は非公開にしてください。
+**MCP（Gemini Bridge）** の接続先は `http://127.0.0.1:14328/mcp` です。既存のTwinportのBearer認証を使います。リバースプロキシを使う場合は `/agy` をこの接続先に転送し、他の経路は非公開にしてください。
 
 | ツール | 使い方 |
 | --- | --- |

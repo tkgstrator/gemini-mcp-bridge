@@ -210,12 +210,15 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
           signal: req.signal,
         })
         if (
-          msg?.method === "tools/list" &&
+          ["initialize", "tools/list"].includes(msg?.method) &&
           res.ok &&
           res.headers.get("content-type")?.includes("application/json")
         ) {
           const out = await res.json()
-          if (Array.isArray(out.result?.tools)) out.result.tools.unshift(...tools)
+          if (msg.method === "initialize" && out.result?.serverInfo) {
+            out.result.serverInfo = { ...out.result.serverInfo, name: "gemini-bridge", title: "Gemini Bridge" }
+          }
+          if (msg.method === "tools/list" && Array.isArray(out.result?.tools)) out.result.tools.unshift(...tools)
           return reply(out)
         }
         return res

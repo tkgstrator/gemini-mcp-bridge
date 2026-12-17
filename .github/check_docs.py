@@ -5,9 +5,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 example = json.loads((root / "deploy/opencode.example.json").read_text())
-provider = example["providers"]["twinport-web"]
+provider = example["providers"]["gemini-bridge"]
 expected = set(provider["models"]) | {
-    provider["settings"]["baseURL"], *provider["env"],
+    provider["settings"]["baseURL"], provider["settings"]["apiKey"],
     "gemini_web_start", "gemini_web_get", "gemini_web_status",
 }
 guides = ["README.md", "README.ja.md", "README.zh-CN.md"]

@@ -1,14 +1,12 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "providers": {
-    "twinport-web": {
-      "name": "Twinport Web",
-      "env": [
-        "TWINPORT_WEB_API_KEY"
-      ],
+    "gemini-bridge": {
+      "name": "OpenCode",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://127.0.0.1:14328/v1"
+        "baseURL": "http://127.0.0.1:14328/v1",
+        "apiKey": "{file:~/.config/twinport-bun/api}"
       },
       "models": {
         "gemini-web-auto": {

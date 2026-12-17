@@ -5,7 +5,10 @@ function client() {
     api: crypto.randomUUID(),
     worker: crypto.randomUUID(),
     mcp: crypto.randomUUID(),
-    legacy: async () => Response.json({ result: { tools: [{ name: "twinport_status" }] } }),
+    legacy: async (_, { body }) =>
+      JSON.parse(body).method === "initialize"
+        ? Response.json({ result: { serverInfo: { name: "twinport", version: "1" }, capabilities: { tools: {} } } })
+        : Response.json({ result: { tools: [{ name: "twinport_status" }] } }),
   }
   const g = gateway(cfg)
   const call = (path, auth, body) =>
@@ -36,6 +39,12 @@ test("separate keys, catalog and legacy", async () => {
   expect((await call("/v1/models", cfg.mcp)).status).toBe(401)
   expect((await (await call("/v1/models", cfg.api)).json()).data.length).toBe(4)
   expect((await (await call("/mcp", cfg.mcp, { method: "tools/list" })).json()).result.tools.length).toBe(4)
+})
+test("MCP advertises Gemini Bridge and keeps the negotiated capabilities", async () => {
+  const { cfg, call } = client()
+  const result = (await (await call("/mcp", cfg.mcp, { method: "initialize" })).json()).result
+  expect(result.serverInfo).toEqual({ name: "gemini-bridge", title: "Gemini Bridge", version: "1" })
+  expect(result.capabilities).toEqual({ tools: {} })
 })
 test("dedup and uncertain disconnect", async () => {
   const { g, tool } = client()

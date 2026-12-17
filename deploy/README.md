@@ -24,7 +24,7 @@ The existing MCP access key stays on the same external endpoint. The public edge
 - gemini_web_status reports the worker, page readiness and pending work. Ready means the page presents a chat editor. Check the signed-in account manually.
 - gemini_web_start requires requestId (UUID) and prompt. Each job opens a new conversation. Keep the same ID for duplicate checks. gemini_web_get returns the completed text by requestId. Jobs are in memory for 30 minutes and lost on restart. Check Gemini history before retrying any uncertain result.
 - twinport_* still routes to the legacy extension for ongoing Task sessions. The old gateway is required for MCP initialization and discovery.
-- The private /v1 API accepts chat/completions, responses and messages. Prompts over 32,000 characters are rejected. Streaming delivers completed text after generation. No attachment support. For OpenCode 2 see opencode.example.json. Provide TWINPORT_WEB_API_KEY from the private api file in the client environment. The address is relative to the machine running OpenCode. Do not put credentials in version control.
+- The private /v1 API accepts chat/completions, responses and messages. Prompts over 32,000 characters are rejected. Streaming delivers completed text after generation. No attachment support. For OpenCode 2 see opencode.example.json. Gemini Bridge reads the private api file via the OpenCode file reference. The address is relative to the machine running OpenCode. Do not put credentials in version control.
 - Select the Web Auto model first. Other model options depend on availability in the selected Google account.
 
 ## Checks and rollback
