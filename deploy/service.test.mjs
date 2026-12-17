@@ -87,3 +87,36 @@ test("real WebSocket, mock response, OpenAI output", async () => {
     server.stop(true)
   }
 })
+
+test("OpenCode long context survives assembly and invalid input fails before streaming", async () => {
+  const { cfg, call, g } = client()
+  const sent = []
+  const peer = {
+    send(s) {
+      const { id, prompt } = JSON.parse(s)
+      sent.push(prompt)
+      queueMicrotask(() => g.socket.message(peer, JSON.stringify({ id, text: "ok" })))
+      return 1
+    },
+  }
+  g.socket.open(peer)
+  const post = (messages, stream = true, model = "gemini-web-auto") =>
+    call("/v1/chat/completions", cfg.api, { model, messages, stream })
+  const user = (content) => ({ role: "user", content })
+  const system = "あ".repeat(18000) + "KEEP" + "b".repeat(18000)
+  const res = await post([{ role: "system", content: system }, user("first"), { role: "assistant", content: "second" }, user("third")])
+  expect(await res.text()).toContain("ok")
+  expect(sent[0]).toContain(system)
+  expect(sent[0]).toMatch(/first.*second.*third/s)
+  expect((await post([user("x".repeat(128000))], false)).status).toBe(200)
+  for (const stream of [true, false]) {
+    const error = await post([user("x".repeat(128001))], stream)
+    expect(error.status).toBe(413)
+    const { error: detail } = await error.json()
+    expect(detail.code).toBe("context_length_exceeded")
+    expect(detail.message).toContain("128001 exceeds 128000")
+  }
+  expect((await (await post([user("hello")], true, "unknown")).json()).error.code).toBe("model_not_found")
+  expect((await (await post([user("  ")])).json()).error.code).toBe("invalid_request_error")
+  expect(sent).toHaveLength(2)
+})

@@ -4,10 +4,23 @@ import {
   parseResponsesRequest,
   parseAnthropicRequest,
   executeProtocolRequest,
+  buildProtocolErrorResponse,
   buildModelsListResponse,
 } from "../lib/translator.mjs"
 const models = ["gemini-web-auto", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]
 const failure = (message, httpStatus = 503) => Object.assign(new Error(message), { httpStatus })
+const MAX_PROMPT = 128_000
+function validatePrompt(prompt, model) {
+  if (!models.includes(model))
+    throw Object.assign(failure("Unsupported model. See /v1/models.", 400), { code: "model_not_found" })
+  if (typeof prompt !== "string" || !prompt.trim())
+    throw Object.assign(failure("Provide non-empty text input.", 400), { code: "invalid_request_error" })
+  if (prompt.length > MAX_PROMPT)
+    throw Object.assign(
+      failure(`Assembled prompt length ${prompt.length} exceeds ${MAX_PROMPT} UTF-16 units. Shorten the context or start a new chat.`, 413),
+      { code: "context_length_exceeded" },
+    )
+}
 const schema = (properties = {}, required = []) => ({
   type: "object",
   properties,
@@ -27,7 +40,7 @@ const tools = [
     inputSchema: schema(
       {
         requestId: { type: "string", format: "uuid" },
-        prompt: { type: "string", minLength: 1, maxLength: 32000 },
+        prompt: { type: "string", minLength: 1, maxLength: MAX_PROMPT },
         model: { type: "string", enum: models },
       },
       ["requestId", "prompt"],
@@ -63,8 +76,7 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
     else work.resolve({ text, transport: "gemini-web" })
   }
   function runPrompt(prompt, { model = "gemini-web-auto" } = {}) {
-    if (!models.includes(model) || typeof prompt !== "string" || !prompt.trim() || prompt.length > 32000)
-      throw failure("Invalid model or prompt length", 400)
+    validatePrompt(prompt, model)
     if (!online()) throw failure("Browser worker offline")
     if (current) throw failure("Browser busy", 409)
     const id = crypto.randomUUID()
@@ -247,11 +259,11 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
       } catch {
         return reply({ error: "Invalid body" }, 400)
       }
-      if (!models.includes(parsed.model) || !parsed.turns.length)
-        return reply({ error: "Invalid model or input" }, 400)
+      if (!parsed.turns.length)
+        return buildProtocolErrorResponse(parsed.protocol, Object.assign(failure("Provide non-empty text input.", 400), { code: "invalid_request_error" }))
       if (!online() || current) return reply({ error: "Worker unavailable or busy" }, 503)
       server.timeout(req, 0)
-      return executeProtocolRequest(parsed, { runPrompt }, { mode: "dom", signal: req.signal })
+      return executeProtocolRequest(parsed, { runPrompt, validatePrompt }, { mode: "dom", signal: req.signal })
     },
   }
 }
@@ -267,7 +279,7 @@ if (import.meta.main) {
     fetch: instance.handle,
     websocket: instance.socket,
     idleTimeout: 130,
-    maxRequestBodySize: 524288,
+    maxRequestBodySize: 1024 * 1024,
     error: () => reply({ error: "Upstream unreachable" }, 502),
   })
 }
