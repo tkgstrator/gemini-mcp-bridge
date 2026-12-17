@@ -73,6 +73,8 @@ Look for `connected` and `signedIn` both set to `True`. The check reads status, 
 
 **Local API.** Use `http://127.0.0.1:14328/v1` with the private API key. Routes include `/v1/models`, `/v1/chat/completions`, `/v1/responses` and `/v1/messages`. Supported model IDs are `gemini-web-auto`, `gemini-4-hydrogen`, `gemini-4-neon` and `gemini-4-carbon`. Availability depends on your Google account.
 
+Named models require confirmation before submission. If selection fails, the API returns HTTP 400 with `model_unavailable` before streaming. There is no automatic fallback.
+
 ## Limits and troubleshooting
 
 - The worker handles one request at a time. Up to eight API requests can wait in order. Disconnecting removes a waiting request but cannot undo a submitted one. Use text only and keep the assembled prompt (instructions, tools and history included) within 128,000 UTF-16 code units. The API returns HTTP 413 on overflow without truncating the prompt. Request bodies are limited to 1 MiB. Streaming clients receive the answer after generation finishes.

@@ -97,9 +97,9 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
       }
     }
   }
-  function runApiPrompt(prompt, { model, signal }) {
+  function runApiPrompt(prompt, { model, signal, selected }) {
     return new Promise((resolve, reject) => {
-      const entry = { prompt, model, signal, resolve, reject }
+      const entry = { prompt, model, signal, selected, resolve, reject }
       entry.abort = () => {
         pending.delete(entry)
         reject(failure("Request cancelled before dispatch", 499))
@@ -110,14 +110,22 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
       drain()
     })
   }
-  function runPrompt(prompt, { model = "gemini-web-auto" } = {}) {
+  async function prepareStream(prompt, options) {
+    // Do not commit HTTP 200 until the worker confirms the requested model.
+    let selected
+    const ready = new Promise((resolve) => { selected = resolve })
+    const result = runApiPrompt(prompt, { ...options, selected })
+    await Promise.race([ready, result])
+    return { result }
+  }
+  function runPrompt(prompt, { model = "gemini-web-auto", selected } = {}) {
     validatePrompt(prompt, model)
     if (!online()) throw failure("Browser worker offline")
     if (current) throw failure("Browser busy", 409)
     const id = crypto.randomUUID()
     return new Promise((resolve, reject) => {
       current = {
-        id,
+        id, model, selected,
         resolve,
         reject,
         timer: setTimeout(() => {
@@ -161,11 +169,16 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
         return
       }
       if (!current || m.id !== current.id) return
+      if (m.selected === true) return current.selected?.()
+      if (m.error === "model_unavailable") {
+        const err = failure(`model_unavailable: Cannot confirm ${current.model} in Gemini Web. No prompt was submitted.`, 400)
+        return settle(Object.assign(err, { code: "model_unavailable" }))
+      }
       if (typeof m.text === "string" && m.text.length) settle(null, m.text)
       else
         settle(
           failure(
-            ["sign_in_required", "model_unavailable", "approval_required"].includes(m.error)
+            ["sign_in_required", "approval_required"].includes(m.error)
               ? m.error
               : "outcome_unknown",
           ),
@@ -301,7 +314,9 @@ export function gateway({ api, worker, mcp, legacy = fetch, now = Date.now }) {
       if (!online()) return reply({ error: "Worker offline" }, 503)
       if (pending.size >= maxPending) return reply({ error: "Worker queue full" }, 429)
       server.timeout(req, 0)
-      return executeProtocolRequest(parsed, { runPrompt: runApiPrompt, validatePrompt }, { mode: "dom", signal: req.signal })
+      const driver = { runPrompt: runApiPrompt, validatePrompt }
+      if (parsed.model !== "gemini-web-auto") driver.prepareStream = prepareStream
+      return executeProtocolRequest(parsed, driver, { mode: "dom", signal: req.signal })
     },
   }
 }

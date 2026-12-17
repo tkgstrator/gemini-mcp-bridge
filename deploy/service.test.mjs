@@ -152,3 +152,45 @@ test("parallel title and chat requests queue in order and skip cancelled work", 
   expect(await second.text()).toContain("reply-2")
   expect((await (await call("/status", cfg.api)).json()).busy).toBe(false)
 })
+
+test("Hydrogen selection failures are HTTP 400 before SSE without fallback", async () => {
+  const { cfg, g, call } = client()
+  const sent = []
+  const peer = { send(raw) {
+    const { id, model } = JSON.parse(raw)
+    sent.push(model)
+    queueMicrotask(() => g.socket.message(peer, JSON.stringify({ id, error: "model_unavailable" })))
+    return 1
+  } }
+  g.socket.open(peer)
+  for (const stream of [true, false]) {
+    const response = await call("/v1/chat/completions", cfg.api, {
+      model: "gemini-4-hydrogen", stream, messages: [{ role: "user", content: "hello" }],
+    })
+    expect(response.status).toBe(400)
+    const { error } = await response.json()
+    expect(error.code).toBe("model_unavailable")
+    expect(error.message).toContain("gemini-4-hydrogen")
+  }
+  expect(sent).toEqual(["gemini-4-hydrogen", "gemini-4-hydrogen"])
+})
+
+test("model confirmation opens the stream before completion, once", async () => {
+  const { cfg, g, call } = client()
+  const sent = []
+  const peer = { send(raw) {
+    const { id } = JSON.parse(raw)
+    sent.push(id)
+    queueMicrotask(() => g.socket.message(peer, JSON.stringify({ id, selected: true })))
+    return 1
+  } }
+  g.socket.open(peer)
+  const response = await call("/v1/chat/completions", cfg.api, {
+    model: "gemini-4-hydrogen", stream: true, messages: [{ role: "user", content: "hello" }],
+  })
+  expect(response.status).toBe(200)
+  expect(g.state().busy).toBe(true)
+  g.socket.message(peer, JSON.stringify({ id: sent[0], text: "verified reply" }))
+  expect(await response.text()).toContain("verified reply")
+  expect(sent).toHaveLength(1)
+})

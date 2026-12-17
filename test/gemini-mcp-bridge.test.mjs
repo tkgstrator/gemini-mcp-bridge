@@ -1108,3 +1108,24 @@ test("Tunnel strips proxy env vars & uses HTTP/2; submit script ignores feedback
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("Hydrogen waits for the picker and checks the selected label after a click", async () => {
+  const { GeminiBrowserDriver } = await import("../lib/browser-driver.mjs")
+  const driver = new GeminiBrowserDriver()
+  let reads = 0
+  const picker = { innerText: "Neon", getAttribute: () => "", getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10 }) }
+  const session = {
+    send: async () => {},
+    evaluate: async (script) => {
+      if (script.includes("const hints")) return { matched: true, x: 1, y: 2 }
+      if (++reads === 1) return null
+      if (reads === 4) picker.innerText = "高速モード"
+      return vm.runInNewContext(script, { document: { querySelector: () => picker } })
+    },
+  }
+  const result = await driver._selectModelIfNeeded(session, "gemini-4-hydrogen")
+  assert.equal(result.switched, true)
+  assert.equal(reads, 4)
+  session.evaluate = async (script) => script.includes("const hints") ? { matched: true, x: 1, y: 2 } : { alreadySelected: false, x: 0, y: 0 }
+  assert.equal((await driver._selectModelIfNeeded(session, "gemini-4-hydrogen")).reason, "unconfirmed")
+})

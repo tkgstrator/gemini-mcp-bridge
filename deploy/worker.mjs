@@ -85,6 +85,7 @@ async function serve() {
           const { text } = await driver.runPrompt(prompt, {
             model,
             freshChat: true,
+            onModelSelected: () => respond({ selected: true }),
             mode: "dom",
             timeoutMs: 600000,
           })
