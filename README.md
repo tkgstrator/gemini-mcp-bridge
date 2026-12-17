@@ -10,6 +10,16 @@ Use Gemini Web from an MCP client or an OpenAI-compatible client on your Mac. Th
 
 **Which setup do you need?** Use the instructions below for the Twinport deployment. The [original Magpie plugin](README.zh-CN.md) has its own setup. Both use port 14328 by default, so run only one on that port.
 
+## Docker distribution
+
+The distribution unit is the gateway image for `linux/amd64` and `linux/arm64`. The current workflow builds and tests both targets without publishing an image or a macOS binary. Build locally from this checkout with:
+
+```sh
+docker compose -f deploy/compose.yaml build bridge
+```
+
+The image contains the Bun gateway. Chrome and the browser worker run separately on the Mac. The setup below connects both components.
+
 ## How it runs
 
 | Component | Where | What it does |
@@ -79,6 +89,6 @@ python3 .github/check_docs.py
 python3 .github/check_container.py
 ```
 
-[CI](.github/workflows/ci.yml) runs the Node test suite, checks Bun on Linux and macOS, validates both guides and tests the Docker image on x86-64 and ARM64. These tests use simulated replies and temporary credentials. Live Google sign-in is a separate manual check.
+[CI](.github/workflows/ci.yml) runs the Node test suite, checks Bun on Linux, validates both guides and tests the Docker image on x86-64 and ARM64. These tests use simulated replies and temporary credentials. Live Google sign-in is a separate manual check.
 
 [MIT license](LICENSE)

@@ -10,6 +10,16 @@ Mac上のMCPクライアントやOpenAI互換クライアントからGemini Web�
 
 このページではTwinportと組み合わせる手順を説明します。[従来のMagpieプラグイン](README.zh-CN.md)も初期設定でポート14328を使うため、同じポートでの同時起動は避けてください。
 
+## Dockerでの配布
+
+配布対象は `linux/amd64` と `linux/arm64` 向けのゲートウェイイメージです。現在のCIでは両方のビルドと起動を確認します。レジストリへの公開やmacOS用バイナリの配布は行いません。手元でイメージをビルドする場合は、リポジトリのルートで次のコマンドを実行します。
+
+```sh
+docker compose -f deploy/compose.yaml build bridge
+```
+
+イメージにはBunゲートウェイが入ります。Chromeとブラウザ操作用ワーカーはMac上で別途動作します。両方の接続方法は下の初回セットアップを参照してください。
+
 ## 動作の仕組み
 
 | 構成要素 | 実行場所 | 役割 |
@@ -79,6 +89,6 @@ python3 .github/check_docs.py
 python3 .github/check_container.py
 ```
 
-[CI](.github/workflows/ci.yml)では、Nodeのテスト、LinuxとmacOSでのBunの検証、日英のドキュメントの整合性チェック、x86-64とARM64でのDockerイメージの動作確認を行います。テスト用の応答と一時的な鍵を使い、Googleアカウントでの動作確認は実機で別途行います。
+[CI](.github/workflows/ci.yml)では、Nodeのテスト、LinuxでのBunの検証、日英のドキュメントの整合性チェック、x86-64とARM64でのDockerイメージの動作確認を行います。テスト用の応答と一時的な鍵を使い、Googleアカウントでの動作確認は実機で別途行います。
 
 [MITライセンス](LICENSE)

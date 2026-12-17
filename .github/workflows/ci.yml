@@ -33,13 +33,9 @@ jobs:
       - run: npm test
 
   bridge:
-    name: Bun / ${{ matrix.runner }}
-    runs-on: ${{ matrix.runner }}
+    name: Bun and documentation
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, macos-26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
